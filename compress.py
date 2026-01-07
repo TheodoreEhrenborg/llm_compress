@@ -2,21 +2,32 @@
 
 import argparse
 import torch
-from transformers import GPT2LMHeadModel, GPT2Tokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer
 import numpy as np
 
 
-class GPT2Compressor:
+class LLMCompressor:
     def __init__(self, model_name='gpt2'):
         print(f"Loading {model_name}...")
-        self.tokenizer = GPT2Tokenizer.from_pretrained(model_name)
-        self.model = GPT2LMHeadModel.from_pretrained(model_name)
-        self.model.eval()
+        self.tokenizer = AutoTokenizer.from_pretrained(model_name)
 
-        # Move to GPU if available
-        self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
-        self.model.to(self.device)
-        print(f"Model loaded on {self.device}")
+        # Use different loading strategies based on model
+        if 'qwen' in model_name.lower():
+            # Qwen models use auto dtype and device mapping
+            self.model = AutoModelForCausalLM.from_pretrained(
+                model_name,
+                torch_dtype="auto",
+                device_map="auto"
+            )
+            self.device = next(self.model.parameters()).device
+            print(f"Model loaded with device_map=auto (device: {self.device})")
+        else:
+            # GPT-2 and other models use manual device placement
+            self.model = AutoModelForCausalLM.from_pretrained(model_name)
+            self.model.eval()
+            self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
+            self.model.to(self.device)
+            print(f"Model loaded on {self.device}")
 
     def encode(self, text, start_tokens=1, verbose=False):
         """
@@ -138,7 +149,7 @@ class GPT2Compressor:
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Compress text using GPT-2 rank encoding',
+        description='Compress text using LLM rank encoding',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -147,6 +158,9 @@ Examples:
 
   # Compress text from file with verbose output
   python compress.py --file input.txt --verbose
+
+  # Use Qwen model instead of GPT-2
+  python compress.py --text "Hello world" --model Qwen/Qwen3-0.6B
 
   # Use more context tokens
   python compress.py --text "Hello world" --start-tokens 3
@@ -165,7 +179,7 @@ Examples:
     parser.add_argument('--start-tokens', type=int, default=1,
                         help='Number of initial tokens to store uncompressed (default: 1)')
     parser.add_argument('--model', type=str, default='gpt2',
-                        help='GPT-2 model to use (default: gpt2)')
+                        help='Model to use (default: gpt2). Examples: gpt2, gpt2-medium, Qwen/Qwen2.5-0.5B, Qwen/Qwen3-0.6B')
     parser.add_argument('--verbose', '-v', action='store_true',
                         help='Show predicted vs actual tokens at each step')
 
@@ -185,7 +199,7 @@ Examples:
             original_text = f.read()
 
     # Initialize compressor
-    compressor = GPT2Compressor(model_name=args.model)
+    compressor = LLMCompressor(model_name=args.model)
 
     print(f"\nOriginal text ({len(original_text)} chars):\n{original_text[:200]}{'...' if len(original_text) > 200 else ''}\n")
     print("=" * 80)

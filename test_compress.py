@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 
 """
-Round-trip tests for GPT-2 compression system.
+Round-trip tests for LLM compression system.
 Each test verifies that encode -> decode returns the original text.
 """
 
-from compress import GPT2Compressor
+import argparse
+from compress import LLMCompressor
 
 
 def test_roundtrip(compressor, text, description):
@@ -35,12 +36,17 @@ def test_roundtrip(compressor, text, description):
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Run round-trip compression tests')
+    parser.add_argument('--model', type=str, default='gpt2',
+                        help='Model to test (default: gpt2). Examples: gpt2, Qwen/Qwen3-0.6B')
+    args = parser.parse_args()
+
     print("=" * 80)
-    print("GPT-2 Compression Round-Trip Tests")
+    print(f"Compression Round-Trip Tests (model: {args.model})")
     print("=" * 80)
 
     # Initialize compressor once (slow step)
-    compressor = GPT2Compressor()
+    compressor = LLMCompressor(model_name=args.model)
 
     # Test cases covering different text types
     test_cases = [
