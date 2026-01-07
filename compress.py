@@ -137,6 +137,8 @@ def main():
     # Encode
     encoded = compressor.encode(original_text, start_tokens=1)
 
+    print(encoded)
+
     print("\n" + "=" * 80)
 
     # Decode
