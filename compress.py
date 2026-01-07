@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import argparse
 import torch
 from transformers import GPT2LMHeadModel, GPT2Tokenizer
 import numpy as np
@@ -136,35 +137,94 @@ class GPT2Compressor:
 
 
 def main():
-    # Example usage
-    compressor = GPT2Compressor()
+    parser = argparse.ArgumentParser(
+        description='Compress text using GPT-2 rank encoding',
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  # Compress text from command line
+  python compress.py --text "The quick brown fox jumps over the lazy dog."
 
-    # Sample text (you can replace with Wikipedia text or anything else)
-    original_text = """The quick brown fox jumps over the lazy dog. This is a test of the GPT-2 compression system. The system works by encoding each token as its rank in the probability distribution predicted by GPT-2."""
+  # Compress text from file with verbose output
+  python compress.py --file input.txt --verbose
 
-    print(f"\nOriginal text:\n{original_text}\n")
+  # Use more context tokens
+  python compress.py --text "Hello world" --start-tokens 3
+
+  # Just show encoding statistics
+  python compress.py --file wiki.txt --encode-only
+        """
+    )
+
+    # Input options (mutually exclusive)
+    input_group = parser.add_mutually_exclusive_group(required=True)
+    input_group.add_argument('--text', type=str, help='Text to compress (direct input)')
+    input_group.add_argument('--file', type=str, help='File containing text to compress')
+
+    # Encoding options
+    parser.add_argument('--start-tokens', type=int, default=1,
+                        help='Number of initial tokens to store uncompressed (default: 1)')
+    parser.add_argument('--model', type=str, default='gpt2',
+                        help='GPT-2 model to use (default: gpt2)')
+    parser.add_argument('--verbose', '-v', action='store_true',
+                        help='Show predicted vs actual tokens at each step')
+
+    # Mode options
+    parser.add_argument('--encode-only', action='store_true',
+                        help='Only encode and show statistics (no decoding)')
+    parser.add_argument('--no-verify', action='store_true',
+                        help='Skip verification step (faster)')
+
+    args = parser.parse_args()
+
+    # Get input text
+    if args.text:
+        original_text = args.text
+    else:
+        with open(args.file, 'r', encoding='utf-8') as f:
+            original_text = f.read()
+
+    # Initialize compressor
+    compressor = GPT2Compressor(model_name=args.model)
+
+    print(f"\nOriginal text ({len(original_text)} chars):\n{original_text[:200]}{'...' if len(original_text) > 200 else ''}\n")
     print("=" * 80)
 
     # Encode
-    encoded = compressor.encode(original_text, start_tokens=1, verbose=True)
+    encoded = compressor.encode(original_text, start_tokens=args.start_tokens, verbose=args.verbose)
 
-    print(encoded)
+    if not args.verbose:
+        print(f"\nEncoded data:")
+        print(f"  Context: {encoded['context']}")
+        print(f"  Ranks: {encoded['ranks'][:20]}{'...' if len(encoded['ranks']) > 20 else ''}")
+
+    if args.encode_only:
+        print("\n(Skipping decode step)")
+        return
 
     print("\n" + "=" * 80)
 
     # Decode
     decoded_text = compressor.decode(encoded)
 
-    print(f"\nDecoded text:\n{decoded_text}\n")
+    print(f"\nDecoded text ({len(decoded_text)} chars):\n{decoded_text[:200]}{'...' if len(decoded_text) > 200 else ''}\n")
     print("=" * 80)
 
-    # Check if they match
-    if decoded_text == original_text:
-        print("\n✓ Perfect reconstruction!")
-    else:
-        print("\n✗ Reconstruction differs from original")
-        print(f"\nOriginal: {original_text}")
-        print(f"Decoded:  {decoded_text}")
+    # Verify if requested
+    if not args.no_verify:
+        if decoded_text == original_text:
+            print("\n✓ Perfect reconstruction!")
+        else:
+            print("\n✗ Reconstruction differs from original")
+            print(f"\nOriginal length: {len(original_text)}")
+            print(f"Decoded length:  {len(decoded_text)}")
+            # Find first difference
+            for i, (c1, c2) in enumerate(zip(original_text, decoded_text)):
+                if c1 != c2:
+                    print(f"First difference at position {i}:")
+                    print(f"  Original: {original_text[max(0,i-20):i+20]!r}")
+                    print(f"  Decoded:  {decoded_text[max(0,i-20):i+20]!r}")
+                    break
 
 
 if __name__ == '__main__':
