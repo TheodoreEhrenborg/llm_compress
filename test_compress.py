@@ -16,7 +16,7 @@ def test_roundtrip(compressor, text, description):
 
     try:
         # Encode
-        encoded = compressor.encode(text, start_tokens=1, verbose=False)
+        encoded = compressor.encode(text, verbose=False)
 
         # Decode
         decoded = compressor.decode(encoded)
