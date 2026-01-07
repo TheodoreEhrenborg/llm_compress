@@ -202,12 +202,11 @@ Examples:
         output_file = args.file + '.json'
         output_data = {
             'model': args.model,
-            'ranks': encoded['ranks'],
             'context': encoded['context'],
-            'original_length': len(original_text)
+            'ranks': encoded['ranks']
         }
         with open(output_file, 'w') as f:
-            json.dump(output_data, f, indent=2)
+            json.dump(output_data, f, separators=(',', ':'))
         print(f"\n✓ Saved encoded data to {output_file}")
 
     if args.encode_only:
