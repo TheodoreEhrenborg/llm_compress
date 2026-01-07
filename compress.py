@@ -139,66 +139,83 @@ class LLMCompressor:
 
 def main():
     parser = argparse.ArgumentParser(
-        description='Compress text using LLM rank encoding',
+        description='Compress/decompress text using LLM rank encoding',
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Compress text from command line
-  python compress.py --text "The quick brown fox jumps over the lazy dog."
+  # Encode: compress text file to JSON
+  python compress.py input.txt --model gpt2
+  # Creates input.txt.json
 
-  # Compress text from file with verbose output
-  python compress.py --file input.txt --verbose
+  # Decode: reconstruct text from JSON
+  python compress.py input.txt.json -d
+  # Outputs reconstructed text
 
-  # Use Qwen model instead of GPT-2
-  python compress.py --text "Hello world" --model Qwen/Qwen3-0.6B
+  # Encode with verbose output
+  python compress.py input.txt --verbose
 
-  # Just show encoding statistics
-  python compress.py --file wiki.txt --encode-only
+  # Encode with Qwen model
+  python compress.py input.txt --model Qwen/Qwen3-0.6B
         """
     )
 
-    # Input options (mutually exclusive)
-    input_group = parser.add_mutually_exclusive_group(required=True)
-    input_group.add_argument('--text', type=str, help='Text to compress (direct input)')
-    input_group.add_argument('--file', type=str, help='File containing text to compress')
+    # Positional argument
+    parser.add_argument('file', type=str, help='File to encode (text file) or decode (JSON file)')
 
-    # Encoding options
+    # Mode selection
+    parser.add_argument('-d', '--decode', action='store_true',
+                        help='Decode mode: reconstruct text from JSON file')
+
+    # Encoding options (only used in encode mode)
     parser.add_argument('--model', type=str, default='gpt2',
-                        help='Model to use (default: gpt2). Examples: gpt2, gpt2-medium, Qwen/Qwen2.5-0.5B, Qwen/Qwen3-0.6B')
+                        help='Model to use for encoding (default: gpt2). Examples: gpt2, gpt2-medium, Qwen/Qwen3-0.6B')
     parser.add_argument('--verbose', '-v', action='store_true',
-                        help='Show predicted vs actual tokens at each step')
-
-    # Mode options
-    parser.add_argument('--encode-only', action='store_true',
-                        help='Only encode and show statistics (no decoding)')
-    parser.add_argument('--no-verify', action='store_true',
-                        help='Skip verification step (faster)')
+                        help='Show predicted vs actual tokens at each step (encode mode only)')
 
     args = parser.parse_args()
 
-    # Get input text
-    if args.text:
-        original_text = args.text
+    if args.decode:
+        # DECODE MODE: Read JSON and reconstruct text
+        print(f"Decoding {args.file}...")
+        with open(args.file, 'r') as f:
+            data = json.load(f)
+
+        model_name = data['model']
+        context = data['context']
+        ranks = data['ranks']
+
+        print(f"Model: {model_name}")
+        print(f"Tokens to decode: {len(ranks) + 1}")
+
+        # Initialize compressor with the model from JSON
+        compressor = LLMCompressor(model_name=model_name)
+
+        # Decode
+        encoded_data = {'context': context, 'ranks': ranks}
+        decoded_text = compressor.decode(encoded_data)
+
+        print(f"\nDecoded text:\n{decoded_text}")
+
     else:
+        # ENCODE MODE: Read text and compress to JSON
         with open(args.file, 'r', encoding='utf-8') as f:
             original_text = f.read()
 
-    # Initialize compressor
-    compressor = LLMCompressor(model_name=args.model)
+        print(f"\nOriginal text ({len(original_text)} chars):\n{original_text[:200]}{'...' if len(original_text) > 200 else ''}\n")
+        print("=" * 80)
 
-    print(f"\nOriginal text ({len(original_text)} chars):\n{original_text[:200]}{'...' if len(original_text) > 200 else ''}\n")
-    print("=" * 80)
+        # Initialize compressor
+        compressor = LLMCompressor(model_name=args.model)
 
-    # Encode
-    encoded = compressor.encode(original_text, verbose=args.verbose)
+        # Encode
+        encoded = compressor.encode(original_text, verbose=args.verbose)
 
-    if not args.verbose:
-        print(f"\nEncoded data:")
-        print(f"  Context: {encoded['context']}")
-        print(f"  Ranks: {encoded['ranks'][:20]}{'...' if len(encoded['ranks']) > 20 else ''}")
+        if not args.verbose:
+            print(f"\nEncoded data:")
+            print(f"  Context: {encoded['context']}")
+            print(f"  Ranks: {encoded['ranks'][:20]}{'...' if len(encoded['ranks']) > 20 else ''}")
 
-    # Write JSON output if input was from file
-    if args.file:
+        # Write JSON output
         output_file = args.file + '.json'
         output_data = {
             'model': args.model,
@@ -208,34 +225,6 @@ Examples:
         with open(output_file, 'w') as f:
             json.dump(output_data, f, separators=(',', ':'))
         print(f"\n✓ Saved encoded data to {output_file}")
-
-    if args.encode_only:
-        print("\n(Skipping decode step)")
-        return
-
-    print("\n" + "=" * 80)
-
-    # Decode
-    decoded_text = compressor.decode(encoded)
-
-    print(f"\nDecoded text ({len(decoded_text)} chars):\n{decoded_text[:200]}{'...' if len(decoded_text) > 200 else ''}\n")
-    print("=" * 80)
-
-    # Verify if requested
-    if not args.no_verify:
-        if decoded_text == original_text:
-            print("\n✓ Perfect reconstruction!")
-        else:
-            print("\n✗ Reconstruction differs from original")
-            print(f"\nOriginal length: {len(original_text)}")
-            print(f"Decoded length:  {len(decoded_text)}")
-            # Find first difference
-            for i, (c1, c2) in enumerate(zip(original_text, decoded_text)):
-                if c1 != c2:
-                    print(f"First difference at position {i}:")
-                    print(f"  Original: {original_text[max(0,i-20):i+20]!r}")
-                    print(f"  Decoded:  {decoded_text[max(0,i-20):i+20]!r}")
-                    break
 
 
 if __name__ == '__main__':
