@@ -11,23 +11,13 @@ class LLMCompressor:
         print(f"Loading {model_name}...")
         self.tokenizer = AutoTokenizer.from_pretrained(model_name)
 
-        # Use different loading strategies based on model
-        if 'qwen' in model_name.lower():
-            # Qwen models use auto dtype and device mapping
-            self.model = AutoModelForCausalLM.from_pretrained(
-                model_name,
-                torch_dtype="auto",
-                device_map="auto"
-            )
-            self.device = next(self.model.parameters()).device
-            print(f"Model loaded with device_map=auto (device: {self.device})")
-        else:
-            # GPT-2 and other models use manual device placement
-            self.model = AutoModelForCausalLM.from_pretrained(model_name)
-            self.model.eval()
-            self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
-            self.model.to(self.device)
-            print(f"Model loaded on {self.device}")
+        self.model = AutoModelForCausalLM.from_pretrained(
+            model_name,
+            torch_dtype="auto",
+            device_map="auto"
+        )
+        self.device = next(self.model.parameters()).device
+        print(f"Model loaded with device_map=auto (device: {self.device})")
 
     def encode(self, text, start_tokens=1, verbose=False):
         """
