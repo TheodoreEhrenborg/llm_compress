@@ -17,13 +17,14 @@ class GPT2Compressor:
         self.model.to(self.device)
         print(f"Model loaded on {self.device}")
 
-    def encode(self, text, start_tokens=1):
+    def encode(self, text, start_tokens=1, verbose=False):
         """
         Encode text as a sequence of ranks.
 
         Args:
             text: Input text to compress
             start_tokens: Number of initial tokens to store uncompressed (context)
+            verbose: If True, print rank 0 token vs actual token at each step
 
         Returns:
             dict with 'context' (first start_tokens token IDs) and 'ranks' (rank sequence)
@@ -40,6 +41,8 @@ class GPT2Compressor:
         ranks = []
 
         print(f"Encoding {len(token_ids)} tokens...")
+        if verbose:
+            print(f"\nContext: {self.tokenizer.decode(context)!r}\n")
 
         # For each subsequent token, find its rank
         for i in range(start_tokens, len(token_ids)):
@@ -60,7 +63,15 @@ class GPT2Compressor:
 
             ranks.append(rank)
 
-            if (i - start_tokens + 1) % 10 == 0:
+            if verbose:
+                # Show the most probable token vs actual token
+                rank0_token = sorted_indices[0].item()
+                actual_token_text = self.tokenizer.decode([actual_token])
+                rank0_token_text = self.tokenizer.decode([rank0_token])
+
+                status = "✓" if rank == 0 else f"✗ rank={rank}"
+                print(f"  [{i-start_tokens+1:3d}] GPT-2 predicts: {rank0_token_text!r:20s} | Actual: {actual_token_text!r:20s} {status}")
+            elif (i - start_tokens + 1) % 10 == 0:
                 avg_rank = np.mean(ranks)
                 print(f"  Processed {i - start_tokens + 1}/{len(token_ids) - start_tokens} tokens, avg rank: {avg_rank:.2f}")
 
@@ -135,7 +146,7 @@ def main():
     print("=" * 80)
 
     # Encode
-    encoded = compressor.encode(original_text, start_tokens=1)
+    encoded = compressor.encode(original_text, start_tokens=1, verbose=True)
 
     print(encoded)
 
