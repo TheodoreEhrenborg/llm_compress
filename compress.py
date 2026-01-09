@@ -176,6 +176,20 @@ Examples:
 
     if args.decode:
         # DECODE MODE: Read JSON and reconstruct text
+
+        # Determine output filename (remove .json extension)
+        if args.file.endswith('.json'):
+            output_file = args.file[:-5]
+        else:
+            print(f"Error: Expected JSON file for decode mode (got {args.file})")
+            return 1
+
+        # Check if output file already exists
+        import os
+        if os.path.exists(output_file):
+            print(f"Error: Output file '{output_file}' already exists. Remove it first.")
+            return 1
+
         print(f"Decoding {args.file}...")
         with open(args.file, 'r') as f:
             data = json.load(f)
@@ -194,7 +208,11 @@ Examples:
         encoded_data = {'context': context, 'ranks': ranks}
         decoded_text = compressor.decode(encoded_data)
 
-        print(f"\nDecoded text:\n{decoded_text}")
+        # Write to output file
+        with open(output_file, 'w', encoding='utf-8') as f:
+            f.write(decoded_text)
+
+        print(f"\n✓ Decoded text written to {output_file}")
 
     else:
         # ENCODE MODE: Read text and compress to JSON
