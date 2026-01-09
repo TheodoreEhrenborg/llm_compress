@@ -74,42 +74,42 @@ def generate_html(original_text, json_file, output_file):
     <meta charset="UTF-8">
     <title>Token Rank Visualization</title>
     <style>
-        body {
+        body {{
             font-family: monospace;
             padding: 20px;
             max-width: 900px;
             margin: 0 auto;
             line-height: 1.6;
-        }
-        .token {
+        }}
+        .token {{
             position: relative;
             padding: 2px 0;
             cursor: help;
-        }
-        .legend {
+        }}
+        .legend {{
             margin-bottom: 20px;
             padding: 15px;
             background: #f5f5f5;
             border-radius: 5px;
-        }
-        .legend-item {
+        }}
+        .legend-item {{
             display: inline-block;
             margin-right: 15px;
-        }
-        .stats {
+        }}
+        .stats {{
             margin-bottom: 20px;
             padding: 15px;
             background: #e8f4f8;
             border-radius: 5px;
-        }
-        #text-container {
+        }}
+        #text-container {{
             white-space: pre-wrap;
             word-wrap: break-word;
             background: white;
             padding: 20px;
             border: 1px solid #ddd;
             border-radius: 5px;
-        }
+        }}
     </style>
 </head>
 <body>
